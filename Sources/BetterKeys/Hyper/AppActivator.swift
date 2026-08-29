@@ -59,6 +59,8 @@ enum AppActivator {
     guard let target = SpaceLocator.spaceIndex(forBundleIdentifier: bundleIdentifier) else { return }
     // Already here: posting a switch anyway would be a visible twitch for no reason.
     guard SpaceLocator.currentSpaceIndex() != target else { return }
-    iss_switch_to_index(target)
+    guard iss_switch_to_index(target) else { return }
+    // Already on the main queue -- the caller hopped there before any of this ran.
+    MainActor.assumeIsolated { SpaceCommands.announce(target) }
   }
 }

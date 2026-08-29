@@ -155,13 +155,10 @@ final class KeyTap {
     // same reason: they answer to no particular app.
     if settings.spaceHotkeysEnabled, isDown, !isRepeat {
       let flags = event.flags
-      if settings.spaceHotkeyLeft.matches(keyCode: keyCode, flags: flags) {
-        switchSpace(ISSDirectionLeft)
-        swallowedKeys.insert(keyCode)
-        return nil
-      }
-      if settings.spaceHotkeyRight.matches(keyCode: keyCode, flags: flags) {
-        switchSpace(ISSDirectionRight)
+      for (name, hotkey) in settings.spaceHotkeys
+      where hotkey.matches(keyCode: keyCode, flags: flags) {
+        guard let action = SpaceAction(rawValue: name) else { continue }
+        DispatchQueue.main.async { SpaceCommands.perform(action) }
         swallowedKeys.insert(keyCode)
         return nil
       }
@@ -265,17 +262,6 @@ final class KeyTap {
     }
     inject(KeyCode.upArrow, flags: [.maskCommand, .maskNumericPad], proxy: proxy)
     return true
-  }
-
-  /// Moves one space sideways.
-  ///
-  /// Hopped onto the main queue rather than posted from here: the synthetic swipe the engine
-  /// sends is only delivered from a running run loop, and this tap deliberately runs on a
-  /// thread that has none. Posting it from this thread looks like it worked and moves nothing.
-  private func switchSpace(_ direction: ISSDirection) {
-    DispatchQueue.main.async {
-      _ = iss_switch(direction)
-    }
   }
 
   /// Posts a synthetic key press at this tap's position in the event stream.

@@ -26,8 +26,12 @@ final class Settings {
     var spaceGestureSpeed: Double
     var exposeDetection: Bool
     var spaceHotkeysEnabled: Bool
-    var spaceHotkeyLeft: SpaceHotkey
-    var spaceHotkeyRight: SpaceHotkey
+    /// Keyed by `SpaceAction.rawValue`. Absent means the action has no shortcut.
+    var spaceHotkeys: [String: SpaceHotkey]
+    var swipeOverride: Bool
+    var showOSD: Bool
+    var osdDurationMs: Int
+    var osdInMissionControl: Bool
     var hyperBindings: [HyperBinding]
     /// Keyboards the Caps Lock remap leaves alone, by HID product name.
     var keyboardsExcludedFromRemap: [String]
@@ -45,8 +49,11 @@ final class Settings {
     case spaceGestureSpeed
     case exposeDetection
     case spaceHotkeysEnabled
-    case spaceHotkeyLeft
-    case spaceHotkeyRight
+    case spaceHotkeys
+    case swipeOverride
+    case showOSD
+    case osdDurationMs
+    case osdInMissionControl
     case hyperBindings
     case keyboardsExcludedFromRemap
 
@@ -65,6 +72,8 @@ final class Settings {
     var registered: [String: Any] = Key.onByDefault.reduce(into: [:]) { $0[$1.rawValue] = true }
     // Upstream's default velocity. Zero would mean a gesture that never moves.
     registered[Key.spaceGestureSpeed.rawValue] = 2000.0
+    // Upstream's middle duration. Zero would mean an overlay that never shows.
+    registered[Key.osdDurationMs.rawValue] = 500
     defaults.register(defaults: registered)
 
     storage = Snapshot(
@@ -79,10 +88,11 @@ final class Settings {
       spaceGestureSpeed: defaults.double(forKey: Key.spaceGestureSpeed.rawValue),
       exposeDetection: defaults.bool(forKey: Key.exposeDetection.rawValue),
       spaceHotkeysEnabled: defaults.bool(forKey: Key.spaceHotkeysEnabled.rawValue),
-      spaceHotkeyLeft: Self.decodeHotkey(
-        defaults.data(forKey: Key.spaceHotkeyLeft.rawValue), fallback: .defaultLeft),
-      spaceHotkeyRight: Self.decodeHotkey(
-        defaults.data(forKey: Key.spaceHotkeyRight.rawValue), fallback: .defaultRight),
+      spaceHotkeys: Self.decodeHotkeys(defaults.data(forKey: Key.spaceHotkeys.rawValue)),
+      swipeOverride: defaults.bool(forKey: Key.swipeOverride.rawValue),
+      showOSD: defaults.bool(forKey: Key.showOSD.rawValue),
+      osdDurationMs: defaults.integer(forKey: Key.osdDurationMs.rawValue),
+      osdInMissionControl: defaults.bool(forKey: Key.osdInMissionControl.rawValue),
       hyperBindings: Self.decodeBindings(defaults.data(forKey: Key.hyperBindings.rawValue)),
       keyboardsExcludedFromRemap:
         defaults.stringArray(forKey: Key.keyboardsExcludedFromRemap.rawValue) ?? [])
@@ -110,8 +120,11 @@ final class Settings {
     defaults.set(updated.spaceGestureSpeed, forKey: Key.spaceGestureSpeed.rawValue)
     defaults.set(updated.exposeDetection, forKey: Key.exposeDetection.rawValue)
     defaults.set(updated.spaceHotkeysEnabled, forKey: Key.spaceHotkeysEnabled.rawValue)
-    defaults.set(try? JSONEncoder().encode(updated.spaceHotkeyLeft), forKey: Key.spaceHotkeyLeft.rawValue)
-    defaults.set(try? JSONEncoder().encode(updated.spaceHotkeyRight), forKey: Key.spaceHotkeyRight.rawValue)
+    defaults.set(try? JSONEncoder().encode(updated.spaceHotkeys), forKey: Key.spaceHotkeys.rawValue)
+    defaults.set(updated.swipeOverride, forKey: Key.swipeOverride.rawValue)
+    defaults.set(updated.showOSD, forKey: Key.showOSD.rawValue)
+    defaults.set(updated.osdDurationMs, forKey: Key.osdDurationMs.rawValue)
+    defaults.set(updated.osdInMissionControl, forKey: Key.osdInMissionControl.rawValue)
     defaults.set(try? JSONEncoder().encode(updated.hyperBindings), forKey: Key.hyperBindings.rawValue)
     defaults.set(updated.keyboardsExcludedFromRemap, forKey: Key.keyboardsExcludedFromRemap.rawValue)
 
@@ -121,12 +134,16 @@ final class Settings {
     }
   }
 
-  /// A shortcut that will not decode falls back to the stock one rather than to nothing:
-  /// a missing shortcut is indistinguishable from a broken feature.
-  private static func decodeHotkey(_ data: Data?, fallback: SpaceHotkey) -> SpaceHotkey {
-    guard let data, let decoded = try? JSONDecoder().decode(SpaceHotkey.self, from: data)
-    else { return fallback }
-    return decoded
+  /// Nothing stored yet means a first run, which gets the stock shortcuts. Something stored
+  /// but unreadable is taken at face value as "no shortcuts": silently re-binding keys the
+  /// user may have deliberately cleared would be worse than binding none.
+  private static func decodeHotkeys(_ data: Data?) -> [String: SpaceHotkey] {
+    guard let data else {
+      return SpaceAction.allCases.reduce(into: [:]) { result, action in
+        result[action.rawValue] = action.defaultHotkey
+      }
+    }
+    return (try? JSONDecoder().decode([String: SpaceHotkey].self, from: data)) ?? [:]
   }
 
   /// Unreadable stored bindings are treated as none at all. Refusing to launch is a better

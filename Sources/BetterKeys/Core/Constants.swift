@@ -31,6 +31,9 @@ enum Constants {
   /// for flipping their Caps Lock.
   static let hyperTapThreshold: CFAbsoluteTime = 0.5
 
+  /// Upstream's on-screen display durations, in milliseconds.
+  static let osdDurations = [100, 200, 300, 500, 750, 1000]
+
   static let accessibilitySettingsURL =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 }

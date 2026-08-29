@@ -12,6 +12,14 @@ final class KeyCaptureField: NSView {
   /// dropped. A keystroke being *sent* is the opposite: `⌘←` and `←` are different requests.
   var capturesModifiers = false
 
+  /// Greys the box out and refuses focus, the way a disabled control behaves.
+  var isEnabled = true {
+    didSet {
+      if !isEnabled, isCapturing { window?.makeFirstResponder(nil) }
+      render()
+    }
+  }
+
   private let label = NSTextField(labelWithString: "")
   private let placeholder: String
   private var isCapturing = false
@@ -45,9 +53,10 @@ final class KeyCaptureField: NSView {
     render()
   }
 
-  override var acceptsFirstResponder: Bool { true }
+  override var acceptsFirstResponder: Bool { isEnabled }
 
   override func mouseDown(with event: NSEvent) {
+    guard isEnabled else { return }
     window?.makeFirstResponder(self)
   }
 
@@ -98,8 +107,11 @@ final class KeyCaptureField: NSView {
       label.textColor = .secondaryLabelColor
       layer?.borderColor = NSColor.controlAccentColor.cgColor
     } else {
-      label.stringValue = capturedName ?? placeholder
-      label.textColor = capturedName == nil ? .secondaryLabelColor : .labelColor
+      let name = (capturedName?.isEmpty == false) ? capturedName : nil
+      label.stringValue = name ?? placeholder
+      label.textColor = isEnabled
+        ? (name == nil ? .secondaryLabelColor : .labelColor)
+        : .tertiaryLabelColor
       layer?.borderColor = NSColor.separatorColor.cgColor
     }
   }

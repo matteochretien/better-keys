@@ -29,8 +29,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
   private var speedSlider: NSSlider?
   private var exposeBox: NSButton?
   private var spaceHotkeysBox: NSButton?
-  private var leftCapture: KeyCaptureField?
-  private var rightCapture: KeyCaptureField?
+  private var hotkeyFields: [String: KeyCaptureField] = [:]
+  private var speedPresetPopup: NSPopUpButton?
+  private var showOSDBox: NSButton?
+  private var osdDurationPopup: NSPopUpButton?
+  private var osdMissionControlBox: NSButton?
+  private var swipeBox: NSButton?
   private var bindingSheet: HyperBindingSheet?
 
   /// The table's backing copy, refreshed from settings so the tap thread's snapshot is never
@@ -154,39 +158,55 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       title: "Quit \(Constants.appName)", target: NSApp, action: #selector(NSApplication.terminate(_:)))
     quit.bezelStyle = .rounded
 
-    let speed = NSSlider(value: 0, minValue: 500, maxValue: 6000, target: self, action: #selector(changeGestureSpeed(_:)))
-    speed.isContinuous = false
-    speedSlider = speed
-    let expose = checkbox(
-      "Detect Mission Control and Exposé (experimental)", action: #selector(toggleExposeDetection))
-    exposeBox = expose
-
     let spaceHotkeys = checkbox(
       "Move between spaces with a shortcut", action: #selector(toggleSpaceHotkeys))
     spaceHotkeysBox = spaceHotkeys
 
-    let left = KeyCaptureField(placeholder: "Click, then press a shortcut")
-    left.capturesModifiers = true
-    left.onCapture = { code, flags, label in
-      Settings.shared.update {
-        $0.spaceHotkeyLeft = SpaceHotkey(keyCode: UInt16(code), flags: flags.rawValue, label: label)
-      }
-    }
-    leftCapture = left
+    let rows = NSStackView(views: SpaceAction.allCases.map { hotkeyRow($0) })
+    rows.orientation = .vertical
+    rows.alignment = .leading
+    rows.spacing = 6
+    rows.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+    let rowsScroll = NSScrollView()
+    rowsScroll.documentView = rows
+    rowsScroll.hasVerticalScroller = true
+    rowsScroll.borderType = .bezelBorder
+    rowsScroll.translatesAutoresizingMaskIntoConstraints = false
+    rowsScroll.heightAnchor.constraint(equalToConstant: 190).isActive = true
+    rowsScroll.widthAnchor.constraint(equalToConstant: Constants.settingsWindowWidth - 64).isActive = true
 
-    let right = KeyCaptureField(placeholder: "Click, then press a shortcut")
-    right.capturesModifiers = true
-    right.onCapture = { code, flags, label in
-      Settings.shared.update {
-        $0.spaceHotkeyRight = SpaceHotkey(keyCode: UInt16(code), flags: flags.rawValue, label: label)
-      }
-    }
-    rightCapture = right
+    let speedPopup = NSPopUpButton()
+    for preset in SpacePreset.allCases { speedPopup.addItem(withTitle: preset.name) }
+    speedPopup.target = self
+    speedPopup.action = #selector(chooseSpeedPreset(_:))
+    speedPresetPopup = speedPopup
 
-    for field in [left, right] {
-      field.translatesAutoresizingMaskIntoConstraints = false
-      field.widthAnchor.constraint(equalToConstant: Constants.settingsWindowWidth - 72).isActive = true
-    }
+    let speed = NSSlider(
+      value: 0, minValue: 0, maxValue: 1,
+      target: self, action: #selector(changeGestureSpeed(_:)))
+    speed.isContinuous = false
+    speed.translatesAutoresizingMaskIntoConstraints = false
+    speed.widthAnchor.constraint(equalToConstant: Constants.settingsWindowWidth - 64).isActive = true
+    speedSlider = speed
+
+    let showOSD = checkbox("Show for", action: #selector(toggleShowOSD))
+    showOSDBox = showOSD
+    let duration = NSPopUpButton()
+    for preset in Constants.osdDurations { duration.addItem(withTitle: "\(preset)ms") }
+    duration.target = self
+    duration.action = #selector(chooseOSDDuration(_:))
+    osdDurationPopup = duration
+    let osdRow = NSStackView(views: [showOSD, duration])
+    osdRow.orientation = .horizontal
+    osdRow.spacing = 8
+    let osdMC = checkbox("Show in Mission Control", action: #selector(toggleOSDInMissionControl))
+    osdMissionControlBox = osdMC
+
+    let swipe = checkbox("Override swipe gesture", action: #selector(toggleSwipeOverride))
+    swipeBox = swipe
+    let expose = checkbox(
+      "Detect Mission Control and Exposé (experimental)", action: #selector(toggleExposeDetection))
+    exposeBox = expose
 
     let tabs = NSTabView()
     tabs.translatesAutoresizingMaskIntoConstraints = false
@@ -201,18 +221,23 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     tabs.addTabViewItem(tab("Spaces", [
       sectionLabel("SHORTCUTS"),
       spaceHotkeys,
-      sectionLabel("MOVE LEFT"), left,
-      sectionLabel("MOVE RIGHT"), right,
-      sectionLabel("ANIMATION SPEED"),
-      speed,
+      rowsScroll,
       footnote(
-        "The velocity given to the synthetic swipe. Far left keeps a little of the slide; "
-        + "far right is instant."),
-      sectionLabel("EXPERIMENTAL"),
+        "Only the two directional shortcuts start bound. The numbered ones are left empty "
+        + "because macOS already spends ⌃1…⌃9 on its own space switching."),
+      sectionLabel("ANIMATION SPEED"),
+      speedPopup,
+      speed,
+      sectionLabel("ON-SCREEN DISPLAY"),
+      osdRow,
+      osdMC,
+      sectionLabel("TRACKPAD"),
+      swipe,
       expose,
       footnote(
-        "Leaves the gesture alone while Mission Control or Exposé is open, where a switch "
-        + "would fight the overlay.")
+        "Exposé detection only matters while the swipe override is on: it hands the gesture "
+        + "back to the system when Mission Control or Exposé is open, so you can still "
+        + "navigate them. The detection is a heuristic, hence experimental.")
     ]))
     tabs.addTabViewItem(tab("General", [
       enable, menuBar, login,
@@ -244,6 +269,35 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     ])
     container.frame = NSRect(origin: .zero, size: container.fittingSize)
     return container
+  }
+
+  /// One line of the shortcuts list: what it does, the key that does it, and a way to unbind.
+  private func hotkeyRow(_ action: SpaceAction) -> NSView {
+    let label = NSTextField(labelWithString: action.displayName)
+    label.translatesAutoresizingMaskIntoConstraints = false
+    label.widthAnchor.constraint(equalToConstant: 130).isActive = true
+
+    let field = KeyCaptureField(placeholder: "Not set")
+    field.capturesModifiers = true
+    field.translatesAutoresizingMaskIntoConstraints = false
+    field.widthAnchor.constraint(equalToConstant: 150).isActive = true
+    field.onCapture = { code, flags, name in
+      Settings.shared.update {
+        $0.spaceHotkeys[action.rawValue] =
+          SpaceHotkey(keyCode: UInt16(code), flags: flags.rawValue, label: name)
+      }
+    }
+    hotkeyFields[action.rawValue] = field
+
+    let clear = NSButton(title: "Clear", target: self, action: #selector(clearHotkey(_:)))
+    clear.bezelStyle = .rounded
+    clear.controlSize = .small
+    clear.identifier = NSUserInterfaceItemIdentifier(action.rawValue)
+
+    let row = NSStackView(views: [label, field, clear])
+    row.orientation = .horizontal
+    row.spacing = 8
+    return row
   }
 
   /// One tab: the same vertical stack the window used to be, boxed up under a label.
@@ -400,14 +454,42 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       settings.isEnabled && settings.hyperEnabled && SpaceLocator.isAvailable
     instantSpaceBox?.toolTip = SpaceLocator.isAvailable ? nil : "Unavailable: this build of macOS does not expose the window server calls this needs."
     refreshKeyboards(enabled: settings.isEnabled && settings.hyperEnabled)
-    speedSlider?.doubleValue = settings.spaceGestureSpeed
-    speedSlider?.isEnabled = SpaceLocator.isAvailable
     exposeBox?.state = settings.exposeDetection ? .on : .off
-    exposeBox?.isEnabled = SpaceLocator.isAvailable
+    // It is only ever consulted on the swipe path, so offering it while that is off would be
+    // a switch that does nothing.
+    exposeBox?.isEnabled = settings.isEnabled && SpaceLocator.isAvailable && settings.swipeOverride
     spaceHotkeysBox?.state = settings.spaceHotkeysEnabled ? .on : .off
     spaceHotkeysBox?.isEnabled = settings.isEnabled && SpaceLocator.isAvailable
-    leftCapture?.setCaptured(settings.spaceHotkeyLeft.label)
-    rightCapture?.setCaptured(settings.spaceHotkeyRight.label)
+    let spacesUsable = settings.isEnabled && SpaceLocator.isAvailable
+    for action in SpaceAction.allCases {
+      let field = hotkeyFields[action.rawValue]
+      field?.setCaptured(settings.spaceHotkeys[action.rawValue]?.label ?? "")
+      field?.isEnabled = spacesUsable && settings.spaceHotkeysEnabled
+    }
+
+    speedSlider?.doubleValue = SpacePreset.position(for: settings.spaceGestureSpeed)
+    speedSlider?.isEnabled = spacesUsable
+    // A speed set by the slider usually falls between two presets, and showing one of them
+    // selected would misreport it.
+    if let preset = SpacePreset.matching(settings.spaceGestureSpeed),
+      let index = SpacePreset.allCases.firstIndex(of: preset) {
+      speedPresetPopup?.selectItem(at: index)
+    } else {
+      speedPresetPopup?.select(nil)
+    }
+    speedPresetPopup?.isEnabled = spacesUsable
+
+    showOSDBox?.state = settings.showOSD ? .on : .off
+    showOSDBox?.isEnabled = spacesUsable
+    if let index = Constants.osdDurations.firstIndex(of: settings.osdDurationMs) {
+      osdDurationPopup?.selectItem(at: index)
+    }
+    osdDurationPopup?.isEnabled = spacesUsable && settings.showOSD
+    osdMissionControlBox?.state = settings.osdInMissionControl ? .on : .off
+    osdMissionControlBox?.isEnabled = spacesUsable && settings.showOSD
+
+    swipeBox?.state = settings.swipeOverride ? .on : .off
+    swipeBox?.isEnabled = spacesUsable
 
     // Paused means every key passes through, so the individual switches say nothing.
     for box in featureBoxes {
@@ -449,12 +531,41 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     Settings.shared.update { $0.hyperEnabled.toggle() }
   }
 
+  @objc private func clearHotkey(_ sender: NSButton) {
+    guard let name = sender.identifier?.rawValue else { return }
+    Settings.shared.update { $0.spaceHotkeys[name] = nil }
+  }
+
+  @objc private func chooseSpeedPreset(_ sender: NSPopUpButton) {
+    let presets = SpacePreset.allCases
+    guard sender.indexOfSelectedItem >= 0, sender.indexOfSelectedItem < presets.count else { return }
+    Settings.shared.update { $0.spaceGestureSpeed = presets[sender.indexOfSelectedItem].value }
+  }
+
+  @objc private func chooseOSDDuration(_ sender: NSPopUpButton) {
+    let durations = Constants.osdDurations
+    guard sender.indexOfSelectedItem >= 0, sender.indexOfSelectedItem < durations.count else { return }
+    Settings.shared.update { $0.osdDurationMs = durations[sender.indexOfSelectedItem] }
+  }
+
+  @objc private func toggleShowOSD() {
+    Settings.shared.update { $0.showOSD.toggle() }
+  }
+
+  @objc private func toggleOSDInMissionControl() {
+    Settings.shared.update { $0.osdInMissionControl.toggle() }
+  }
+
+  @objc private func toggleSwipeOverride() {
+    Settings.shared.update { $0.swipeOverride.toggle() }
+  }
+
   @objc private func toggleSpaceHotkeys() {
     Settings.shared.update { $0.spaceHotkeysEnabled.toggle() }
   }
 
   @objc private func changeGestureSpeed(_ sender: NSSlider) {
-    Settings.shared.update { $0.spaceGestureSpeed = sender.doubleValue }
+    Settings.shared.update { $0.spaceGestureSpeed = SpacePreset.speed(atPosition: sender.doubleValue) }
   }
 
   @objc private func toggleExposeDetection() {
