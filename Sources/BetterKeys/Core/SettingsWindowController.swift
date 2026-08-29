@@ -26,6 +26,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
   private var hyperFootnote: NSTextField?
   private var keyboardsStack: NSStackView?
   private var instantSpaceBox: NSButton?
+  private var hyperOSDBox: NSButton?
   private var speedSlider: NSSlider?
   private var exposeBox: NSButton?
   private var spaceHotkeysBox: NSButton?
@@ -138,6 +139,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       "Switch spaces instantly", action: #selector(toggleInstantSpaceSwitch))
     instantSpaceBox = instantSpace
 
+    let hyperOSD = checkbox(
+      "Show the space overlay on these shortcuts", action: #selector(toggleOSDOnHyperJump))
+    hyperOSDBox = hyperOSD
+
     let keyboards = NSStackView()
     keyboards.orientation = .vertical
     keyboards.alignment = .leading
@@ -216,6 +221,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       footnote(
         "Without this, bringing up an app that lives on another space makes the window "
         + "server slide over to it. Arriving there first removes the slide."),
+      hyperOSD,
+      footnote(
+        "Separate from the space shortcuts, which keep their own setting under Spaces. The "
+        + "overlay has to be switched on there first."),
       sectionLabel("REMAP CAPS LOCK ON"), keyboards, hyperNote
     ]))
     tabs.addTabViewItem(tab("Spaces", [
@@ -453,6 +462,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     // switch would promise something the app cannot do.
     instantSpaceBox?.isEnabled =
       settings.isEnabled && settings.hyperEnabled && SpaceLocator.isAvailable
+    hyperOSDBox?.state = settings.osdOnHyperJump ? .on : .off
+    // A sub-condition of the display itself. Offered while that is off, it would be a switch
+    // that quietly does nothing -- so it is disabled and the footnote says where to go.
+    hyperOSDBox?.isEnabled =
+      settings.isEnabled && settings.hyperEnabled && settings.instantSpaceSwitch
+      && settings.showOSD && SpaceLocator.isAvailable
     instantSpaceBox?.toolTip = SpaceLocator.isAvailable ? nil : "Unavailable: this build of macOS does not expose the window server calls this needs."
     refreshKeyboards(enabled: settings.isEnabled && settings.hyperEnabled)
     exposeBox?.state = settings.exposeDetection ? .on : .off
@@ -569,6 +584,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
 
   @objc private func toggleExposeDetection() {
     Settings.shared.update { $0.exposeDetection.toggle() }
+  }
+
+  @objc private func toggleOSDOnHyperJump() {
+    Settings.shared.update { $0.osdOnHyperJump.toggle() }
   }
 
   @objc private func toggleInstantSpaceSwitch() {

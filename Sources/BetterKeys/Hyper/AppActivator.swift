@@ -60,6 +60,7 @@ enum AppActivator {
     // Already here: posting a switch anyway would be a visible twitch for no reason.
     guard SpaceLocator.currentSpaceIndex() != target else { return }
     guard iss_switch_to_index(target) else { return }
+    guard Settings.shared.snapshot.osdOnHyperJump else { return }
     // Already on the main queue -- the caller hopped there before any of this ran.
     MainActor.assumeIsolated { SpaceCommands.announce(target) }
   }

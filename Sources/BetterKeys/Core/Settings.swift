@@ -32,6 +32,10 @@ final class Settings {
     var showOSD: Bool
     var osdDurationMs: Int
     var osdInMissionControl: Bool
+    /// Whether a Hyper shortcut that crosses a space announces where it landed.
+    /// Separate from the space shortcuts: wanting the overlay when you move between
+    /// spaces on purpose, and not when an app simply comes forward, is reasonable.
+    var osdOnHyperJump: Bool
     var hyperBindings: [HyperBinding]
     /// Keyboards the Caps Lock remap leaves alone, by HID product name.
     var keyboardsExcludedFromRemap: [String]
@@ -54,6 +58,7 @@ final class Settings {
     case showOSD
     case osdDurationMs
     case osdInMissionControl
+    case osdOnHyperJump
     case hyperBindings
     case keyboardsExcludedFromRemap
 
@@ -93,6 +98,7 @@ final class Settings {
       showOSD: defaults.bool(forKey: Key.showOSD.rawValue),
       osdDurationMs: defaults.integer(forKey: Key.osdDurationMs.rawValue),
       osdInMissionControl: defaults.bool(forKey: Key.osdInMissionControl.rawValue),
+      osdOnHyperJump: defaults.bool(forKey: Key.osdOnHyperJump.rawValue),
       hyperBindings: Self.decodeBindings(defaults.data(forKey: Key.hyperBindings.rawValue)),
       keyboardsExcludedFromRemap:
         defaults.stringArray(forKey: Key.keyboardsExcludedFromRemap.rawValue) ?? [])
@@ -125,6 +131,7 @@ final class Settings {
     defaults.set(updated.showOSD, forKey: Key.showOSD.rawValue)
     defaults.set(updated.osdDurationMs, forKey: Key.osdDurationMs.rawValue)
     defaults.set(updated.osdInMissionControl, forKey: Key.osdInMissionControl.rawValue)
+    defaults.set(updated.osdOnHyperJump, forKey: Key.osdOnHyperJump.rawValue)
     defaults.set(try? JSONEncoder().encode(updated.hyperBindings), forKey: Key.hyperBindings.rawValue)
     defaults.set(updated.keyboardsExcludedFromRemap, forKey: Key.keyboardsExcludedFromRemap.rawValue)
 
