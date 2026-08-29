@@ -11,6 +11,10 @@ final class SpaceOSD {
 
   private var panel: NSPanel?
   private var hideWork: DispatchWorkItem?
+
+  /// Bumped by every appearance, so work left over from an earlier one can tell that it has
+  /// been superseded and stand down.
+  private var generation = 0
   private let label = NSTextField(labelWithString: "")
 
   private init() {}
@@ -26,22 +30,34 @@ final class SpaceOSD {
     label.stringValue = "\(spaceIndex + 1)"
     position(panel)
 
+    generation &+= 1
+    let generation = self.generation
     hideWork?.cancel()
-    panel.alphaValue = 1
+
+    // Assigning `alphaValue` does not stop a fade already running -- it keeps animating down
+    // to zero, and its completion orders the panel out from under this appearance. A
+    // zero-length animation on the same property supersedes it.
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0
+      panel.animator().alphaValue = 1
+    }
     panel.orderFrontRegardless()
 
-    let work = DispatchWorkItem { [weak self] in self?.hide() }
+    let work = DispatchWorkItem { [weak self] in self?.hide(generation: generation) }
     hideWork = work
     DispatchQueue.main.asyncAfter(
       deadline: .now() + .milliseconds(settings.osdDurationMs), execute: work)
   }
 
-  private func hide() {
-    guard let panel else { return }
+  private func hide(generation: Int) {
+    guard generation == self.generation, let panel else { return }
     NSAnimationContext.runAnimationGroup { context in
       context.duration = 0.15
       panel.animator().alphaValue = 0
-    } completionHandler: {
+    } completionHandler: { [weak self] in
+      // A new appearance during the fade owns the panel now; ordering it out here would take
+      // away an overlay that is meant to be up.
+      guard let self, generation == self.generation else { return }
       panel.orderOut(nil)
     }
   }
