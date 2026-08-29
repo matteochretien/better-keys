@@ -152,6 +152,14 @@ already-resolved output arrives, so there is nothing left for this app to read. 
 firmware to `tap = Caps Lock, hold = F18` and let the shortcuts here do the rest, including
 any Home/End the old layer used to provide.
 
+## When a macOS update breaks it
+
+Five parts of this app read or write undocumented behaviour, and those are the ones that stop
+working after a system update: overlay detection, the synthetic swipe, space enumeration, the
+Caps Lock remap, and the Caps Lock lock state. [docs/FRAGILE-SURFACES.md](docs/FRAGILE-SURFACES.md)
+lists each one with what was measured and when, the symptom when it breaks, and how to measure
+it again — including the signed-probe recipe, since none of it can be tested from a shell.
+
 ## Accessibility permission
 
 Required, and unavoidable — both global key interception and reading Finder's UI state need
