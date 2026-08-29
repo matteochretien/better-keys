@@ -25,6 +25,9 @@ final class Settings {
     /// Velocity handed to the synthetic swipe. Higher is faster; high enough is instant.
     var spaceGestureSpeed: Double
     var exposeDetection: Bool
+    var spaceHotkeysEnabled: Bool
+    var spaceHotkeyLeft: SpaceHotkey
+    var spaceHotkeyRight: SpaceHotkey
     var hyperBindings: [HyperBinding]
     /// Keyboards the Caps Lock remap leaves alone, by HID product name.
     var keyboardsExcludedFromRemap: [String]
@@ -41,6 +44,9 @@ final class Settings {
     case instantSpaceSwitch
     case spaceGestureSpeed
     case exposeDetection
+    case spaceHotkeysEnabled
+    case spaceHotkeyLeft
+    case spaceHotkeyRight
     case hyperBindings
     case keyboardsExcludedFromRemap
 
@@ -72,6 +78,11 @@ final class Settings {
       instantSpaceSwitch: defaults.bool(forKey: Key.instantSpaceSwitch.rawValue),
       spaceGestureSpeed: defaults.double(forKey: Key.spaceGestureSpeed.rawValue),
       exposeDetection: defaults.bool(forKey: Key.exposeDetection.rawValue),
+      spaceHotkeysEnabled: defaults.bool(forKey: Key.spaceHotkeysEnabled.rawValue),
+      spaceHotkeyLeft: Self.decodeHotkey(
+        defaults.data(forKey: Key.spaceHotkeyLeft.rawValue), fallback: .defaultLeft),
+      spaceHotkeyRight: Self.decodeHotkey(
+        defaults.data(forKey: Key.spaceHotkeyRight.rawValue), fallback: .defaultRight),
       hyperBindings: Self.decodeBindings(defaults.data(forKey: Key.hyperBindings.rawValue)),
       keyboardsExcludedFromRemap:
         defaults.stringArray(forKey: Key.keyboardsExcludedFromRemap.rawValue) ?? [])
@@ -98,6 +109,9 @@ final class Settings {
     defaults.set(updated.instantSpaceSwitch, forKey: Key.instantSpaceSwitch.rawValue)
     defaults.set(updated.spaceGestureSpeed, forKey: Key.spaceGestureSpeed.rawValue)
     defaults.set(updated.exposeDetection, forKey: Key.exposeDetection.rawValue)
+    defaults.set(updated.spaceHotkeysEnabled, forKey: Key.spaceHotkeysEnabled.rawValue)
+    defaults.set(try? JSONEncoder().encode(updated.spaceHotkeyLeft), forKey: Key.spaceHotkeyLeft.rawValue)
+    defaults.set(try? JSONEncoder().encode(updated.spaceHotkeyRight), forKey: Key.spaceHotkeyRight.rawValue)
     defaults.set(try? JSONEncoder().encode(updated.hyperBindings), forKey: Key.hyperBindings.rawValue)
     defaults.set(updated.keyboardsExcludedFromRemap, forKey: Key.keyboardsExcludedFromRemap.rawValue)
 
@@ -105,6 +119,14 @@ final class Settings {
     DispatchQueue.main.async {
       NotificationCenter.default.post(name: .settingsDidChange, object: nil)
     }
+  }
+
+  /// A shortcut that will not decode falls back to the stock one rather than to nothing:
+  /// a missing shortcut is indistinguishable from a broken feature.
+  private static func decodeHotkey(_ data: Data?, fallback: SpaceHotkey) -> SpaceHotkey {
+    guard let data, let decoded = try? JSONDecoder().decode(SpaceHotkey.self, from: data)
+    else { return fallback }
+    return decoded
   }
 
   /// Unreadable stored bindings are treated as none at all. Refusing to launch is a better

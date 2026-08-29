@@ -1,4 +1,5 @@
 import AppKit
+import SpaceKit
 
 /// The one event tap in the app. Two unrelated sets of rules read from it: the Hyper
 /// modifier, which applies everywhere, and the Finder key rewrites, which apply only once the
@@ -150,6 +151,22 @@ final class KeyTap {
       }
     }
 
+    // Space shortcuts are global like Hyper, and are checked before the Finder rules for the
+    // same reason: they answer to no particular app.
+    if settings.spaceHotkeysEnabled, isDown, !isRepeat {
+      let flags = event.flags
+      if settings.spaceHotkeyLeft.matches(keyCode: keyCode, flags: flags) {
+        switchSpace(ISSDirectionLeft)
+        swallowedKeys.insert(keyCode)
+        return nil
+      }
+      if settings.spaceHotkeyRight.matches(keyCode: keyCode, flags: flags) {
+        switchSpace(ISSDirectionRight)
+        swallowedKeys.insert(keyCode)
+        return nil
+      }
+    }
+
     guard isDown, KeyCode.watched.contains(keyCode) else { return passthrough }
 
     // Autorepeat on a key we already rewrote: drop it rather than firing the replacement
@@ -248,6 +265,17 @@ final class KeyTap {
     }
     inject(KeyCode.upArrow, flags: [.maskCommand, .maskNumericPad], proxy: proxy)
     return true
+  }
+
+  /// Moves one space sideways.
+  ///
+  /// Hopped onto the main queue rather than posted from here: the synthetic swipe the engine
+  /// sends is only delivered from a running run loop, and this tap deliberately runs on a
+  /// thread that has none. Posting it from this thread looks like it worked and moves nothing.
+  private func switchSpace(_ direction: ISSDirection) {
+    DispatchQueue.main.async {
+      _ = iss_switch(direction)
+    }
   }
 
   /// Posts a synthetic key press at this tap's position in the event stream.

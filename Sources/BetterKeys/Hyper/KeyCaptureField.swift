@@ -38,6 +38,13 @@ final class KeyCaptureField: NSView {
 
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+  /// Shows a shortcut that is already stored. A field standing for a saved setting has to
+  /// display it, not sit empty as though nothing were bound.
+  func setCaptured(_ name: String) {
+    capturedName = name
+    render()
+  }
+
   override var acceptsFirstResponder: Bool { true }
 
   override func mouseDown(with event: NSEvent) {

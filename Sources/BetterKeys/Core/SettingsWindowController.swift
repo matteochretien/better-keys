@@ -28,6 +28,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
   private var instantSpaceBox: NSButton?
   private var speedSlider: NSSlider?
   private var exposeBox: NSButton?
+  private var spaceHotkeysBox: NSButton?
+  private var leftCapture: KeyCaptureField?
+  private var rightCapture: KeyCaptureField?
   private var bindingSheet: HyperBindingSheet?
 
   /// The table's backing copy, refreshed from settings so the tap thread's snapshot is never
@@ -158,6 +161,33 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       "Detect Mission Control and Exposé (experimental)", action: #selector(toggleExposeDetection))
     exposeBox = expose
 
+    let spaceHotkeys = checkbox(
+      "Move between spaces with a shortcut", action: #selector(toggleSpaceHotkeys))
+    spaceHotkeysBox = spaceHotkeys
+
+    let left = KeyCaptureField(placeholder: "Click, then press a shortcut")
+    left.capturesModifiers = true
+    left.onCapture = { code, flags, label in
+      Settings.shared.update {
+        $0.spaceHotkeyLeft = SpaceHotkey(keyCode: UInt16(code), flags: flags.rawValue, label: label)
+      }
+    }
+    leftCapture = left
+
+    let right = KeyCaptureField(placeholder: "Click, then press a shortcut")
+    right.capturesModifiers = true
+    right.onCapture = { code, flags, label in
+      Settings.shared.update {
+        $0.spaceHotkeyRight = SpaceHotkey(keyCode: UInt16(code), flags: flags.rawValue, label: label)
+      }
+    }
+    rightCapture = right
+
+    for field in [left, right] {
+      field.translatesAutoresizingMaskIntoConstraints = false
+      field.widthAnchor.constraint(equalToConstant: Constants.settingsWindowWidth - 72).isActive = true
+    }
+
     let tabs = NSTabView()
     tabs.translatesAutoresizingMaskIntoConstraints = false
     tabs.addTabViewItem(tab("Finder", [f2, returnOpens, backspace, fileDialog, fileDialogNote]))
@@ -169,6 +199,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       sectionLabel("REMAP CAPS LOCK ON"), keyboards, hyperNote
     ]))
     tabs.addTabViewItem(tab("Spaces", [
+      sectionLabel("SHORTCUTS"),
+      spaceHotkeys,
+      sectionLabel("MOVE LEFT"), left,
+      sectionLabel("MOVE RIGHT"), right,
       sectionLabel("ANIMATION SPEED"),
       speed,
       footnote(
@@ -370,6 +404,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     speedSlider?.isEnabled = SpaceLocator.isAvailable
     exposeBox?.state = settings.exposeDetection ? .on : .off
     exposeBox?.isEnabled = SpaceLocator.isAvailable
+    spaceHotkeysBox?.state = settings.spaceHotkeysEnabled ? .on : .off
+    spaceHotkeysBox?.isEnabled = settings.isEnabled && SpaceLocator.isAvailable
+    leftCapture?.setCaptured(settings.spaceHotkeyLeft.label)
+    rightCapture?.setCaptured(settings.spaceHotkeyRight.label)
 
     // Paused means every key passes through, so the individual switches say nothing.
     for box in featureBoxes {
@@ -409,6 +447,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
 
   @objc private func toggleHyper() {
     Settings.shared.update { $0.hyperEnabled.toggle() }
+  }
+
+  @objc private func toggleSpaceHotkeys() {
+    Settings.shared.update { $0.spaceHotkeysEnabled.toggle() }
   }
 
   @objc private func changeGestureSpeed(_ sender: NSSlider) {
