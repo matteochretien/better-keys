@@ -12,9 +12,15 @@ import AppKit
 /// which costs a stray overlay rather than a swipe that stops working.
 enum OverlayDetector {
   private static let owner = "WindowManager"
-  /// Layer 19 is the one that appeared and vanished exactly with the overlay. Layer 14 came
-  /// with it but is not required: matching on both would miss a partly built overlay.
-  private static let overlayLayer = 19
+
+  /// The lowest layer the overlay uses. Measured on macOS 27, WindowManager owns nothing at
+  /// or above it until Mission Control opens.
+  ///
+  /// Layer 14 is the marker rather than 19, which is the mistake this replaces. Layer 19
+  /// **drops out for about a tenth of a second every time the space changes inside Mission
+  /// Control**, so a check landing in that gap reported no overlay -- and the overlay's own
+  /// read-back lands there often. Layer 14 is up from before 19 appears until after it goes.
+  private static let lowestOverlayLayer = 14
 
   static var isOverlayActive: Bool {
     guard
@@ -24,7 +30,7 @@ enum OverlayDetector {
 
     return windows.contains { window in
       window[kCGWindowOwnerName as String] as? String == owner
-        && window[kCGWindowLayer as String] as? Int == overlayLayer
+        && (window[kCGWindowLayer as String] as? Int ?? 0) >= lowestOverlayLayer
     }
   }
 }
