@@ -1,0 +1,6 @@
+.build/
+build/
+.vscode/
+*.app
+.DS_Store
+dist/AppIcon.iconset/
