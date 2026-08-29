@@ -78,7 +78,9 @@ final class SwipeOverride {
     case Phase.began:
       // Mission Control and Exposé answer swipes themselves, and taking them over there
       // would strand the user inside an overlay they cannot navigate.
-      if iss_is_expose_active() { return .passThrough }
+      if Settings.shared.snapshot.exposeDetection, OverlayDetector.isOverlayActive {
+        return .passThrough
+      }
       isTracking = true
       hasFired = false
       return .swallow

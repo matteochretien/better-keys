@@ -8,7 +8,7 @@ import SpaceKit
 /// tap's own thread they report success and move nothing.
 @MainActor
 enum SpaceCommands {
-  /// Where "previous space" goes back to. Recorded before each switch we make, rather than
+  /// Where "previous space" goes back to. Recorded after each switch we make, rather than
   /// read from the system, because nothing reports the space you just left.
   private static var previousIndex: UInt32?
 
@@ -17,39 +17,41 @@ enum SpaceCommands {
 
     switch action {
     case .left, .right:
-      let toward: ISSDirection = action == .left ? ISSDirectionLeft : ISSDirectionRight
-      remember(current)
-      guard iss_switch(toward) else { return }
-      // The landing index is worked out rather than read back: the switch is in flight, and
-      // reading now would report the space being left.
-      if let current {
-        announce(action == .left ? current &- 1 : current &+ 1)
-      }
+      guard iss_switch(action == .left ? ISSDirectionLeft : ISSDirectionRight) else { return }
 
     case .lastSpace:
-      guard let target = previousIndex, target != current else { return }
-      remember(current)
-      guard iss_switch_to_index(target) else { return }
-      announce(target)
+      guard let target = previousIndex, target != current, iss_switch_to_index(target) else { return }
 
     default:
       guard let number = action.spaceNumber else { return }
       let target = UInt32(number - 1)
-      guard target != current else { return }
-      remember(current)
-      guard iss_switch_to_index(target) else { return }
-      announce(target)
+      guard target != current, iss_switch_to_index(target) else { return }
     }
+
+    confirm(leaving: current)
   }
 
-  /// Names the space that was landed on, if the overlay is turned on.
-  static func announce(_ index: UInt32) {
-    SpaceOSD.shared.show(spaceIndex: index)
-  }
+  /// Waits for the switch to actually land, then names where it landed.
+  ///
+  /// The index is no longer worked out in advance. A shortcut can be accepted and still move
+  /// nothing — pressing one while Mission Control is still animating open does exactly that —
+  /// and an overlay announcing a space you are not on is worse than no overlay at all. So the
+  /// space is read back, and nothing is shown unless it really changed.
+  ///
+  /// Polled rather than waited out once: the switch is usually done within a frame, and a
+  /// fixed delay long enough for the slow case would make the overlay lag in the common one.
+  static func confirm(leaving previous: UInt32?, attempt: Int = 0) {
+    let delays: [Double] = [0.03, 0.04, 0.05, 0.08, 0.12]
+    guard attempt < delays.count else { return }
 
-  /// A switch that goes nowhere must not overwrite the way back.
-  private static func remember(_ index: UInt32?) {
-    guard let index else { return }
-    previousIndex = index
+    DispatchQueue.main.asyncAfter(deadline: .now() + delays[attempt]) {
+      guard let now = SpaceLocator.currentSpaceIndex() else { return }
+      guard now != previous else {
+        confirm(leaving: previous, attempt: attempt + 1)
+        return
+      }
+      previousIndex = previous
+      SpaceOSD.shared.show(spaceIndex: now)
+    }
   }
 }

@@ -1,5 +1,4 @@
 import AppKit
-import SpaceKit
 
 /// The brief overlay naming the space you just landed on.
 ///
@@ -21,7 +20,7 @@ final class SpaceOSD {
     guard settings.showOSD else { return }
     // Mission Control paints over everything; an overlay on top of it is either invisible or
     // in the way, so it is opt-in separately.
-    if iss_is_mission_control_active(), !settings.osdInMissionControl { return }
+    if !settings.osdInMissionControl, OverlayDetector.isOverlayActive { return }
 
     let panel = panel ?? makePanel()
     label.stringValue = "\(spaceIndex + 1)"
