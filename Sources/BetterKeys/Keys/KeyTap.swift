@@ -29,6 +29,11 @@ final class KeyTap {
 
   private(set) var isRunning = false
 
+  /// Whether the installed tap asked for gesture events. They are only requested while the
+  /// swipe override is on: subscribing to them costs a callback per event during any scroll,
+  /// and there is no reason to pay that for a feature that is switched off.
+  private var maskIncludesGestures = false
+
   private init() {}
 
   // MARK: - Lifecycle
@@ -40,7 +45,13 @@ final class KeyTap {
     guard !isRunning else { return true }
     guard AXIsProcessTrusted() else { return false }
 
-    let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
+    let wantsGestures = Settings.shared.snapshot.swipeOverride
+    var mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
+    if wantsGestures {
+      mask |= (1 << SwipeOverride.gestureEventType.rawValue)
+        | (1 << SwipeOverride.dockControlEventType.rawValue)
+    }
+    maskIncludesGestures = wantsGestures
     guard
       let tap = CGEvent.tapCreate(
         tap: .cgSessionEventTap,
@@ -63,6 +74,16 @@ final class KeyTap {
     return true
   }
 
+  /// Puts the tap back with the right event mask when the swipe override is switched.
+  ///
+  /// A mask is fixed when the tap is created, so changing what we listen to means replacing
+  /// the tap. Cheap, and it only happens on a settings change.
+  func reconfigure() {
+    guard isRunning, Settings.shared.snapshot.swipeOverride != maskIncludesGestures else { return }
+    stop()
+    _ = start()
+  }
+
   func stop() {
     guard let tap else { return }
 
@@ -81,6 +102,7 @@ final class KeyTap {
     self.cachedPID = 0
     self.cachedElement = nil
     HyperKey.shared.reset()
+    SwipeOverride.shared.reset()
     isRunning = false
   }
 
@@ -117,8 +139,21 @@ final class KeyTap {
       // A Hyper hold cannot survive the tap going down: the keyUp that would have ended it
       // was never delivered, and the modifier would stay stuck on.
       HyperKey.shared.reset()
+      SwipeOverride.shared.reset()
       return passthrough
     }
+
+    // Gesture events reach us only while the override is on, since the tap does not ask for
+    // them otherwise. They are handled before the keyboard path and share none of it.
+    if type == SwipeOverride.gestureEventType || type == SwipeOverride.dockControlEventType {
+      let settings = Settings.shared.snapshot
+      guard settings.isEnabled, settings.swipeOverride else { return passthrough }
+      switch SwipeOverride.shared.handle(type: type, event: event) {
+      case .swallow: return nil
+      case .passThrough: return passthrough
+      }
+    }
+
     guard type == .keyDown || type == .keyUp else { return passthrough }
 
     // Never re-examine our own injected events.

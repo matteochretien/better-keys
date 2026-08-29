@@ -235,9 +235,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
       swipe,
       expose,
       footnote(
-        "Exposé detection only matters while the swipe override is on: it hands the gesture "
-        + "back to the system when Mission Control or Exposé is open, so you can still "
-        + "navigate them. The detection is a heuristic, hence experimental.")
+        "Exposé detection hands a swipe back to the system while Mission Control or Exposé "
+        + "is open, so you can still navigate them. It is a heuristic, hence experimental. "
+        + "Hiding the display under Mission Control uses the same detection and turns it on "
+        + "by itself when it needs it.")
     ]))
     tabs.addTabViewItem(tab("General", [
       enable, menuBar, login,
@@ -455,8 +456,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     instantSpaceBox?.toolTip = SpaceLocator.isAvailable ? nil : "Unavailable: this build of macOS does not expose the window server calls this needs."
     refreshKeyboards(enabled: settings.isEnabled && settings.hyperEnabled)
     exposeBox?.state = settings.exposeDetection ? .on : .off
-    // It is only ever consulted on the swipe path, so offering it while that is off would be
-    // a switch that does nothing.
     exposeBox?.isEnabled = settings.isEnabled && SpaceLocator.isAvailable && settings.swipeOverride
     spaceHotkeysBox?.state = settings.spaceHotkeysEnabled ? .on : .off
     spaceHotkeysBox?.isEnabled = settings.isEnabled && SpaceLocator.isAvailable

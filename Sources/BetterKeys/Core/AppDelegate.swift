@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppCoordinating {
       Task { @MainActor in
         self?.syncHyperRemap()
         SpaceEngine.applySettings()
+        KeyTap.shared.reconfigure()
       }
     }
     installTerminationHandlers()
