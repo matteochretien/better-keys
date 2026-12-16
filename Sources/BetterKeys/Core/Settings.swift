@@ -2,7 +2,7 @@ import Foundation
 
 extension Notification.Name {
   /// Posted on the main queue after any switch changes, from wherever it was flipped.
-  static let settingsDidChange = Notification.Name("com.interversehq.BetterFinder.settingsDidChange")
+  static let settingsDidChange = Notification.Name("com.matteochretien.BetterKeys.settingsDidChange")
 }
 
 /// The user-facing switches. The event tap reads these on its own thread for every

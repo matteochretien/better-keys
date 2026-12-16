@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")"
 
 APP_NAME="BetterKeys"
-BUNDLE_ID="com.interversehq.BetterFinder"
+BUNDLE_ID="com.matteochretien.BetterKeys"
 STAMP="build/.installed-identity"
 
 PREVIOUS_IDENTITY=""
@@ -18,9 +18,8 @@ PREVIOUS_IDENTITY=""
 INSTALLED_APP="/Applications/${APP_NAME}.app"
 [[ -d "${INSTALLED_APP}" ]] || INSTALLED_APP="${HOME}/Applications/${APP_NAME}.app"
 
-# The app was called BetterFinder until it grew the Hyper key. The bundle identifier is
-# deliberately unchanged -- it carries the Accessibility grant and the preferences -- but the
-# old bundle would otherwise sit in /Applications being launched by Spotlight forever.
+# The app was called BetterFinder until it grew the Hyper key. The old bundle would
+# otherwise sit in /Applications being launched by Spotlight forever.
 for OLD in /Applications/BetterFinder.app "${HOME}/Applications/BetterFinder.app"; do
   [[ -d "${OLD}" ]] && rm -rf "${OLD}" && echo "Removed the old ${OLD}"
 done

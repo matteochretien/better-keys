@@ -119,7 +119,7 @@ final class KeyTap {
       ready.signal()
       CFRunLoopRun()
     }
-    thread.name = "com.interversehq.BetterFinder.KeyTap"
+    thread.name = "com.matteochretien.BetterKeys.KeyTap"
     thread.qualityOfService = .userInteractive
     thread.start()
     ready.wait()

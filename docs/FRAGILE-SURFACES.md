@@ -130,7 +130,7 @@ inherit this app's Accessibility grant, because TCC matches on the code signatur
 requirement — bundle identifier plus certificate, no path.
 
 1. Build a scratch binary, bundling any vendored C you need.
-2. Wrap it in a `.app` whose `CFBundleIdentifier` is `com.interversehq.BetterFinder` and whose
+2. Wrap it in a `.app` whose `CFBundleIdentifier` is `com.matteochretien.BetterKeys` and whose
    `Info.plist` sets `LSUIElement`.
 3. `codesign --force --sign "Apple Development: …"` with the same identity the build script
    picks.

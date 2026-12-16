@@ -12,7 +12,7 @@ import IOKit.hidsystem
 enum CapsLockState {
   /// Every call is funnelled here so the tap thread never waits on IOKit. A keystroke that
   /// blocks past the tap's deadline gets the whole tap torn down by the system.
-  private static let queue = DispatchQueue(label: "com.interversehq.BetterKeys.capsLock")
+  private static let queue = DispatchQueue(label: "com.matteochretien.BetterKeys.capsLock")
 
   private static let connection: io_connect_t? = {
     let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))

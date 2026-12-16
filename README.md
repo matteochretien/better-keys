@@ -45,10 +45,6 @@ than rewrite a key inside Finder — see the section below before turning it on.
 No Dock icon, no dependencies, ~300 KB, idle at 0% CPU. Lives in the menu bar, or nowhere
 at all if you hide it.
 
-> The bundle identifier is still `com.interversehq.BetterFinder`, from when the app only did
-> the Finder half. It is deliberately unchanged: it carries the Accessibility grant and the
-> preferences file, and renaming it would throw both away.
-
 ## Why this instead of Karabiner or Hammerspoon
 
 Karabiner can only see *which key, in which app*. To know whether `Return` should mean
@@ -180,7 +176,7 @@ gives one identity that survives rebuilds, which is why the build script prefers
 After a switch between signing identities, clear the stale entry before relaunching:
 
 ```sh
-tccutil reset Accessibility com.interversehq.BetterFinder
+tccutil reset Accessibility com.matteochretien.BetterKeys
 ```
 
 The first menu line reports the truth about permission; when it says the app needs
@@ -269,6 +265,6 @@ re-armed automatically instead of going silently dead.
 
 Quit from the menu bar or the settings window, delete the app, and remove its entry from
 the Accessibility list.
-Settings live in `~/Library/Preferences/com.interversehq.BetterFinder.plist`. If the Hyper
+Settings live in `~/Library/Preferences/com.matteochretien.BetterKeys.plist`. If the Hyper
 key was on, quit the app before deleting it so the Caps Lock mapping is put back, or run the
 `hidutil` command above.
